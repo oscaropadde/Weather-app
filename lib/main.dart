@@ -11,30 +11,64 @@ class Weather extends StatefulWidget {
 }
 
 class _WeatherState extends State<Weather> {
-  late final Future<String> report = load();
+  late Future<String> report = load('Kampala');
 
-  Future<String> load() async {
-    final res = await http.get(Uri.parse(
-        'https://api.open-meteo.com/v1/forecast?latitude=0.3476&longitude=32.5825'
-        '&current=temperature_2m&daily=precipitation_probability_max&timezone=auto'));
+  Future<String> load(String town) async {
+    final found = await http.get(Uri.https('geocoding-api.open-meteo.com',
+        '/v1/search', {'name': town, 'count': '1'}));
+    final places = jsonDecode(found.body)['results'];
+    if (places == null) return 'Town not found';
+    final p = places[0];
+
+    final res = await http.get(Uri.https('api.open-meteo.com', '/v1/forecast', {
+      'latitude': '${p['latitude']}',
+      'longitude': '${p['longitude']}',
+      'current': 'temperature_2m',
+      'daily': 'precipitation_probability_max',
+      'timezone': 'auto',
+    }));
     final d = jsonDecode(res.body);
     final temp = d['current']['temperature_2m'];
     final rain = d['daily']['precipitation_probability_max'][0];
-    return 'Kampala\nTemperature: $temp°C\nChance of rain today: $rain%';
+    return '${p['name']}, ${p['country']}\n'
+        'Temperature: $temp°C\nChance of rain today: $rain%';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('My Weather App')),
-      body: Center(
-        child: FutureBuilder<String>(
-          future: report,
-          builder: (context, s) => Text(
-            s.hasError ? 'Could not load weather' : s.data ?? 'Loading...',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 24),
-          ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            TextField(
+              decoration: const InputDecoration(
+                labelText: 'Type a town and press Enter',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+              textInputAction: TextInputAction.search,
+              onSubmitted: (town) {
+                setState(() {
+                  report = load(town.trim());
+                });
+              },
+            ),
+            const SizedBox(height: 40),
+            FutureBuilder<String>(
+              future: report,
+              builder: (context, s) => Text(
+                s.connectionState != ConnectionState.done
+                    ? 'Loading...'
+                    : s.hasError
+                        ? 'Could not load weather'
+                        : s.data!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 24),
+              ),
+            ),
+          ],
         ),
       ),
     );
