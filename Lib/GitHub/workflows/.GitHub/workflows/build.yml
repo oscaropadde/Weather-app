@@ -1,0 +1,22 @@
+name: Build app
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create --org com.oscar --project-name weatherapp --platforms android app
+      - run: cp"$find.-name main.dart-not-path'
+      - run: flutter pub add http
+        working-directory: app
+      - run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' android/app/src/main/AndroidManifest.xml
+        working-directory: app
+      - run: flutter build apk --release
+        working-directory: app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weather-app
+          path: app/build/app/outputs/flutter-apk/app-release.apk
